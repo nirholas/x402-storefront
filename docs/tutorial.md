@@ -11,7 +11,7 @@ cd x402-storefront
 npm install
 ```
 
-Requires Node 18+.
+Requires Node `^22.20.0` or `>=24.5.0` (the `engines` range).
 
 ## 2. Configure
 
