@@ -3,8 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>x402-storefront — self-hosted store with x402 checkout</title>
-<meta name="description" content="Sell digital goods delivered in-response and physical goods with signed order confirmations. USDC micropayments over HTTP 402, on Base or Solana.">
+<title>x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402</title>
+<meta name="description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<link rel="canonical" href="https://nirholas.github.io/x402-storefront/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="https://nirholas.github.io/x402-storefront/llms.txt" title="llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-storefront">
+<meta property="og:title" content="x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402">
+<meta property="og:description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<meta property="og:url" content="https://nirholas.github.io/x402-storefront/">
+<meta property="og:image" content="https://nirholas.github.io/x402-storefront/og.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402">
+<meta name="twitter:description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-storefront/og.svg">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "x402-storefront",
+  "description": "x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.",
+  "codeRepository": "https://github.com/nirholas/x402-storefront",
+  "url": "https://nirholas.github.io/x402-storefront/",
+  "programmingLanguage": "TypeScript",
+  "runtimePlatform": "Node.js",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+  }
+}</script>
 <style>
   :root {
     --accent: #0052ff; --bg: #ffffff; --fg: #10131a; --muted: #5a6072;
@@ -62,7 +91,7 @@
     <h1>x402-<span>storefront</span></h1>
     <p class="tag">A self-hosted store with x402 checkout. Digital goods delivered in the paid
       response; physical goods confirmed with signed fulfillment records.
-      Pay in USDC on <b>Base or Solana</b> — your client picks the rail. No accounts.</p>
+      Pay in USDC on <b>Base or Solana</b>, your client picks the rail. No accounts. A template with a demo catalog, not a hosted shop.</p>
     <div class="install"><code>git clone https://github.com/nirholas/x402-storefront && cd x402-storefront && npm install && npm run dev</code></div>
     <div class="links">
       <a class="primary" href="https://github.com/nirholas/x402-storefront">GitHub</a>
@@ -86,7 +115,7 @@
     <tr><td><code>GET /download/:token</code></td><td class="price">free</td><td>Purchased bytes (from a digital purchase)</td></tr>
     <tr><td><code>GET /verify</code></td><td class="price">free</td><td>Signature check for any artifact</td></tr>
   </table>
-  <p>All items and prices are configured in <code>config/catalog.json</code> — paid routes are generated from it.</p>
+  <p>All items and prices are configured in <code>config/catalog.json</code>, and each item's price is read from it.</p>
 
   <h2>Two rails, one challenge</h2>
   <p>Every 402 lists both networks. A buyer holding USDC on Base pays on Base; a buyer
@@ -111,11 +140,11 @@
   <h2>How a purchase flows</h2>
   <div class="flow">
     <div class="step"><b>402</b><small>quote in USDC on<br>Base <i>and</i> Solana</small></div>
-    <div class="arrow">→</div>
+    <div class="arrow">&rarr;</div>
     <div class="step"><b>sign</b><small>client picks a rail<br>and signs</small></div>
-    <div class="arrow">→</div>
+    <div class="arrow">&rarr;</div>
     <div class="step"><b>retry</b><small>same request +<br><code>X-PAYMENT</code></small></div>
-    <div class="arrow">→</div>
+    <div class="arrow">&rarr;</div>
     <div class="step"><b>200</b><small>artifact in body,<br>receipt in header</small></div>
   </div>
 
@@ -136,13 +165,13 @@ npm run client             # pays, verifies signature, downloads the asset</code
   <p>The store ships a one-page checkout at <code>/</code> (see <code>public/index.html</code>)
      built on the drop-in <code>@three-ws/x402-payment-modal</code>: every item gets a
      <b>Pay &amp; buy</b> button, and the signed artifact renders in-page after payment.
-     The modal reads both rails from the 402 challenge — Phantom for Solana, an injected
-     wallet for Base — and ships SIWX re-entry plus per-site spending caps.
+     The modal reads both rails from the 402 challenge: Phantom for Solana, an injected
+     wallet for Base.
      Run <code>npm run dev</code> and open <a href="http://localhost:4021">localhost:4021</a>.</p>
 
   <footer>
-    Apache-2.0 · Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> ·
-    Built on the <a href="https://x402.org">x402 protocol</a> ·
+    Apache-2.0 | Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> |
+    Built on the <a href="https://x402.org">x402 protocol</a> |
     <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>
   </footer>
 </div>

@@ -1,20 +1,17 @@
 # x402-storefront
 
-> Self-hosted store with x402 checkout: sell digital goods (delivered in-response) and physical goods (signed order confirmation)
+> x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.
 
-x402-storefront is an open-source repository by nirholas, part of the three.ws ecosystem.
+x402-storefront turns a JSON catalog into a pay-per-item store: each item is a GET /buy/:sku route that answers 402 until a USDC payment arrives. Apache-2.0.
 
 ## Docs
 
-- [README](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md): install, usage and reference
-- [Why x402 for this](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#why-x402-for-this)
-- [Quickstart](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#quickstart)
-- [API](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#api)
-- [How x402 works](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#how-x402-works)
-- [Real backend / keys](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#real-backend-keys)
-- [Human checkout](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#human-checkout)
-- [For AI agents](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#for-ai-agents)
-- [Docs](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#docs)
+- [README](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md): definition, quick start, API, configuration and FAQ
+- [Quick start](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#quick-start)
+- [Catalog and API](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#catalog-and-api)
+- [How a purchase works](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#how-a-purchase-works)
+- [Configuration](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#configuration)
+- [FAQ](https://github.com/nirholas/x402-storefront/blob/HEAD/README.md#faq)
 - [AGENTS.md](https://github.com/nirholas/x402-storefront/blob/HEAD/AGENTS.md): guidance for coding agents
 - [Full text for LLMs](https://github.com/nirholas/x402-storefront/blob/HEAD/llms-full.txt): the README inlined
 

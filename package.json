@@ -1,7 +1,7 @@
 {
   "name": "x402-storefront",
   "version": "0.1.0",
-  "description": "Self-hosted store with x402 checkout — sell digital goods (delivered in-response) and physical goods (signed order confirmation)",
+  "description": "Self-hosted store that sells digital and physical goods over x402: agents pay per item in USDC on Base or Solana and get a signed download link or order confirmation",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -21,7 +21,10 @@
     "checkout",
     "solana",
     "base",
-    "http-402"
+    "http-402",
+    "express",
+    "typescript",
+    "payments"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",
