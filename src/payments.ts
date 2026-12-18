@@ -116,19 +116,24 @@ function runOutcome(res: Response, run: (hooks: PaymentOutcomeHooks) => void): v
 /**
  * The browser checkout on the landing page uses `@three-ws/x402-payment-modal`
  * 1.2.x, which builds an x402 v2 `PaymentPayload` but still sends it in the
- * `X-PAYMENT` header. Accept exactly that case by moving it to
- * `PAYMENT-SIGNATURE`; a v1 payload in `X-PAYMENT` still gets the upgrade error.
+ * `X-PAYMENT` header (and reads the receipt from `X-PAYMENT-RESPONSE`). Accept
+ * exactly that case by moving it to `PAYMENT-SIGNATURE`; a v1 payload in
+ * `X-PAYMENT` still gets the upgrade error. Returns true when it did.
  */
-function adoptV2PayloadFromLegacyHeader(req: Request): void {
-  if (req.header("payment-signature")) return;
+function adoptV2PayloadFromLegacyHeader(req: Request): boolean {
+  if (req.header("payment-signature")) return false;
   const legacy = req.header("x-payment");
-  if (!legacy) return;
+  if (!legacy) return false;
   try {
     const p = JSON.parse(Buffer.from(legacy, "base64").toString("utf8")) as Record<string, unknown>;
-    if (p?.x402Version === 2 && p.accepted && p.payload) req.headers["payment-signature"] = legacy;
+    if (p?.x402Version === 2 && p.accepted && p.payload) {
+      req.headers["payment-signature"] = legacy;
+      return true;
+    }
   } catch {
     // not base64 JSON: readPayment answers with the upgrade error
   }
+  return false;
 }
 
 const env = (key: string, fallback = ""): string => (process.env[key] ?? fallback).trim();
@@ -208,7 +213,11 @@ export function paywall(
     const route = typeof match.route === "function" ? match.route(req) : match.route;
 
     // Let browser clients read the challenge and the receipt.
-    res.setHeader("Access-Control-Expose-Headers", x402.X402_CORS.exposeHeaders.join(", "));
+    // (X-PAYMENT-RESPONSE: the receipt copy for the browser payment modal.)
+    res.setHeader(
+      "Access-Control-Expose-Headers",
+      [...x402.X402_CORS.exposeHeaders, "X-PAYMENT-RESPONSE"].join(", "),
+    );
 
     const resource: x402.ResourceDescription = {
       url: resourceUrl(req),
@@ -239,7 +248,7 @@ export function paywall(
     const challenge = async (error: string): Promise<void> =>
       x402.sendPaymentRequired(res, await x402.paymentRequired(accepts, resource, error, extensions));
 
-    adoptV2PayloadFromLegacyHeader(req);
+    const legacyHeader = adoptV2PayloadFromLegacyHeader(req);
     const payment = x402.readPayment(req);
     if (payment.status === "none") {
       return challenge("PAYMENT-SIGNATURE header required — pay in USDC on Base or Solana, your pick.");
@@ -277,6 +286,9 @@ export function paywall(
         onSettled: (s) => {
           receipt.transaction = s.transaction;
           receipt.payer = s.payer ?? receipt.payer;
+          // The browser modal reads its receipt from the old header name.
+          const settled = res.getHeader("PAYMENT-RESPONSE");
+          if (legacyHeader && settled) res.setHeader("X-PAYMENT-RESPONSE", settled);
           const info: SettledInfo = { network: s.network, transaction: s.transaction, payer: receipt.payer };
           runOutcome(res, (h) => h.settled?.(info));
         },

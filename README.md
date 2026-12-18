@@ -82,7 +82,7 @@ A rail with a missing or malformed address, or one the facilitator does not sett
 
 ## Human checkout
 
-`public/index.html` is a storefront page with a **Pay & buy** button per item, using [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) from a CDN. Phantom cannot build transactions, so for Solana the page calls `POST /api/x402-checkout` ([`src/solana-checkout.ts`](src/solana-checkout.ts)), which assembles the unsigned SPL transfer and wraps the signed one into an x402 v2 payment payload. The modal (1.2.x) sends that payload in the older `X-PAYMENT` header; the paywall accepts a v2 payload there. Agents that pay programmatically never use it.
+`public/index.html` is a storefront page with a **Pay & buy** button per item, using [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) from a CDN. Phantom cannot build transactions, so for Solana the page calls `POST /api/x402-checkout` ([`src/solana-checkout.ts`](src/solana-checkout.ts)), which assembles the unsigned SPL transfer and wraps the signed one into an x402 v2 payment payload. The modal (1.2.x) sends that payload in the older `X-PAYMENT` header and reads its receipt from `X-PAYMENT-RESPONSE`; the paywall accepts a v2 payload there and copies the receipt to that header for it. Agents that pay programmatically never use it.
 
 ## FAQ
 
