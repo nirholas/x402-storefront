@@ -24,21 +24,21 @@ Node `^22.20.0 || >=24.5.0` (from `engines`). Set `PAY_TO_ADDRESS` (Base) and `S
 Read the 402 challenge for an item without paying:
 
 ```bash
-curl -s http://localhost:4021/buy/art-payment-required | jq '.accepts[] | {network, payTo, maxAmountRequired}'
+curl -s http://localhost:4021/buy/art-payment-required | jq '.accepts[] | {network, payTo, amount}'
 ```
 
 ```json
-{ "network": "base-sepolia", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "maxAmountRequired": "10000" }
-{ "network": "solana",       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "maxAmountRequired": "10000" }
+{ "network": "eip155:84532", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "amount": "10000" }
+{ "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "amount": "10000" }
 ```
 
-`maxAmountRequired` is in USDC base units (6 decimals), so `10000` is $0.01. The challenge lists both rails and the client pays on whichever it holds. The defaults are not the same kind of network: Base defaults to the `base-sepolia` testnet, Solana defaults to mainnet (`SOLANA_NETWORK=devnet` for `solana-devnet`).
+`amount` is in USDC atomic units (6 decimals), so `10000` is $0.01. The challenge (x402 v2: the base64 `PAYMENT-REQUIRED` header, and the same object as the body) lists both rails with CAIP-2 networks, and the client pays on whichever it holds. Both default to testnets: Base Sepolia (`eip155:84532`) and Solana Devnet; `NETWORK=base` moves both to mainnet.
 
 Full paid flow with a wallet holding [Base Sepolia USDC](https://faucet.circle.com):
 
 ```bash
 export PRIVATE_KEY=0x...
-npm run client      # buys with x402-fetch and downloads the result
+npm run client      # buys with @x402/fetch and downloads the result
 ```
 
 ## Catalog and API
@@ -59,9 +59,9 @@ npm run client      # buys with x402-fetch and downloads the result
 
 ## How a purchase works
 
-1. `GET /buy/:sku` without payment returns `402` with an `accepts[]` array holding one entry per rail.
-2. The client signs for one rail (an EIP-3009 USDC authorization on Base, an SPL USDC transfer on Solana) and retries with `X-PAYMENT`.
-3. The server verifies and settles through that rail's facilitator, then answers `200` with `{payload, signature, algorithm, canonicalization}`. The settlement receipt rides in `X-PAYMENT-RESPONSE`.
+1. `GET /buy/:sku` without payment returns `402` with the x402 v2 challenge in the `PAYMENT-REQUIRED` header (and the body): an `accepts[]` array holding one entry per rail.
+2. The client signs for one rail (an EIP-3009 USDC authorization on Base, an SPL USDC transfer on Solana) and retries with `PAYMENT-SIGNATURE`.
+3. The server verifies the payment with the facilitator, runs the purchase, and settles only if it succeeded; then it answers `200` with `{payload, signature, algorithm, canonicalization}`. The settlement receipt (`success`, `transaction`, `network`, `payer`) rides in `PAYMENT-RESPONSE`. If settlement fails, the buyer gets a `402` instead of the artifact and the order is removed.
 4. For a digital item, `payload.downloadUrl` is `/download/<token>`. The token is an HMAC-signed `{sku, orderId, exp}` valid for `DOWNLOAD_TTL_SECONDS` (default 3600).
 
 Every purchase is appended to `data/orders.json` (a local file, no database).
@@ -72,21 +72,19 @@ Every purchase is appended to `data/orders.json` (a local file, no database).
 |---|---|---|
 | `PAY_TO_ADDRESS` | suite address | EVM address that receives USDC on Base |
 | `SOLANA_PAY_TO_ADDRESS` | suite address | Solana address that receives USDC |
-| `NETWORK` | `base-sepolia` | `base` for mainnet |
-| `FACILITATOR_URL` | `https://x402.org/facilitator` | EVM facilitator |
-| `SOLANA_NETWORK` | mainnet | `devnet` for `solana-devnet` |
-| `SOLANA_FACILITATOR_URL` | `https://facilitator.payai.network` | Solana facilitator |
-| `SOLANA_FEE_PAYER` | the facilitator's advertised fee payer | Account that sponsors the SOL network fee |
+| `NETWORK` | `base-sepolia` | `base` for mainnet (or a CAIP-2 id) |
+| `SOLANA_NETWORK` | follows `NETWORK` (Devnet) | `devnet` or `mainnet-beta` (or a CAIP-2 id) to override |
+| `FACILITATOR_URL` | x402.org on testnets, PayAI on mainnet | Facilitator that verifies and settles both rails; the Solana fee payer comes from it |
 | `SOLANA_RPC_URL`, `SOLANA_DEVNET_RPC_URL` | public RPC | RPC for the browser checkout helper |
 | `SIGNING_SECRET` | built-in dev secret | HMAC key for receipts and download tokens |
 | `DOWNLOAD_TTL_SECONDS` | `3600` | Lifetime of a download link |
 | `PORT` | `4021` | Listen port |
 
-A rail with a missing or malformed address is dropped from `accepts` with a warning, and the other rail keeps working.
+A rail with a missing or malformed address, or one the facilitator does not settle, is dropped from `accepts` with a warning, and the other rail keeps working.
 
 ## Human checkout
 
-`public/index.html` is a storefront page with a **Pay & buy** button per item, using [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) from a CDN. Phantom cannot build transactions, so for Solana the page calls `POST /api/x402-checkout` ([`src/solana-checkout.ts`](src/solana-checkout.ts)), which assembles the unsigned SPL transfer and wraps the signed one into an `X-PAYMENT` envelope. Agents that pay programmatically never use it.
+`public/index.html` is a storefront page with a **Pay & buy** button per item, using [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) from a CDN. Phantom cannot build transactions, so for Solana the page calls `POST /api/x402-checkout` ([`src/solana-checkout.ts`](src/solana-checkout.ts)), which assembles the unsigned SPL transfer and wraps the signed one into an x402 v2 payment payload. The modal (1.2.x) sends that payload in the older `X-PAYMENT` header; the paywall accepts a v2 payload there. Agents that pay programmatically never use it.
 
 ## FAQ
 
@@ -96,11 +94,11 @@ An Express server that turns a JSON catalog into a pay-per-item store. Each item
 
 ### How does an AI agent buy something from it?
 
-Call `GET /catalog`, pick a `sku`, then request `GET /buy/<sku>` through an x402-aware client such as `x402-fetch`. It reads the 402, signs a payment and retries. [`examples/agent-client.ts`](examples/agent-client.ts) does this end to end and downloads the file.
+Call `GET /catalog`, pick a `sku`, then request `GET /buy/<sku>` through an x402 v2 client such as `@x402/fetch`. It reads the 402, signs a payment and retries. [`examples/agent-client.ts`](examples/agent-client.ts) does this end to end and downloads the file.
 
 ### Which chains and tokens does it accept?
 
-USDC only, on Base (`base-sepolia` by default, `base` with `NETWORK=base`) and on Solana (`solana` by default, `solana-devnet` with `SOLANA_NETWORK=devnet`). The buyer chooses the rail.
+USDC only, on Base (Base Sepolia `eip155:84532` by default, Base with `NETWORK=base`) and on Solana (Solana Devnet by default, mainnet next to Base mainnet). The buyer chooses the rail.
 
 ### How do I add or change products?
 
@@ -108,11 +106,11 @@ Edit `config/catalog.json`. A digital item needs `sku`, `type: "digital"`, `name
 
 ### Does it ship physical goods or manage inventory?
 
-No. A purchase of a physical item returns a signed order confirmation with the ship-to fields you passed and appends the order to `data/orders.json`. Shipping, stock and refunds are outside the code. If `name` or `address` are omitted the order is still accepted with placeholder text in those fields.
+No. A purchase of a physical item returns a signed order confirmation with the ship-to fields you passed and appends the order to `data/orders.json`; when the payment settles the order gets a `payment` field with the transaction, and an order whose settlement fails is removed. Shipping, stock and refunds are outside the code. If `name` or `address` are omitted the order is still accepted with placeholder text in those fields.
 
 ### What happens if I pay for a SKU that does not exist?
 
-Every `/buy/` path is paywalled, so an unknown SKU is quoted at the cheapest item's price (so that discovery probes reach a 402). After payment the handler returns `404 not_found`. There is no refund artifact, so check `GET /catalog` first.
+Every `/buy/` path is paywalled, so an unknown SKU is quoted at the cheapest item's price (so that discovery probes reach a 402). After the payment is verified the handler returns `404 not_found`, and the payment is not settled, so you are not charged.
 
 ### How are downloads and receipts protected?
 
@@ -120,14 +118,14 @@ Artifacts and download tokens are HMAC-SHA256 signed with `SIGNING_SECRET`. A do
 
 ### Is it production ready?
 
-It is a reference store. State is a local JSON file, the catalog is demo content, and the repository has no automated tests. Replace the receive addresses, the signing secret and the catalog, and choose your Solana network deliberately, before charging real money.
+It is a reference store. State is a local JSON file, the catalog is demo content, and the repository has no automated tests. Replace the receive addresses, the signing secret and the catalog, and set `NETWORK=base` deliberately, before charging real money.
 
 ## For AI agents
 
 - [skill.md](skill.md): endpoints, prices and schemas for an agent.
 - [`public/.well-known/x402`](public/.well-known/x402): machine-readable price sheet for x402 directories.
 - [`examples/mcp-tool.md`](examples/mcp-tool.md): expose the store as MCP tools for Claude.
-- [`examples/agent-client.ts`](examples/agent-client.ts): pay-and-download with `x402-fetch`.
+- [`examples/agent-client.ts`](examples/agent-client.ts): pay-and-download with `@x402/fetch`.
 
 ## Docs
 

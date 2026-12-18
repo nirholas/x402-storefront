@@ -1,5 +1,5 @@
 {
-  "x402Version": 1,
+  "x402Version": 2,
   "name": "x402-storefront",
   "description": "Self-hosted store with x402 checkout — sell digital goods (delivered in-response) and physical goods (signed order confirmation)",
   "homepage": "https://nirholas.github.io/x402-storefront/",
@@ -13,13 +13,13 @@
     "rails": [
       {
         "rail": "evm",
-        "network": "base-sepolia",
+        "network": "eip155:84532",
         "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
         "facilitator": "https://x402.org/facilitator"
       },
       {
         "rail": "solana",
-        "network": "solana",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
         "facilitator": "https://x402.org/facilitator"
       }
@@ -31,26 +31,26 @@
       "description": "Field Guide to Agentic Commerce — signed time-limited download URL + license, in-response",
       "price": "$0.05",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "50000",
+          "amount": "50000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "50000",
+          "amount": "50000",
           "mimeType": "application/json"
         }
       ],
@@ -123,26 +123,26 @@
       "description": "HTTP 402 Dataset — signed time-limited download URL + license, in-response",
       "price": "$0.02",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "20000",
+          "amount": "20000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "20000",
+          "amount": "20000",
           "mimeType": "application/json"
         }
       ],
@@ -215,26 +215,26 @@
       "description": "\"402 Payment Required\" wall art (SVG) — signed time-limited download URL + license, in-response",
       "price": "$0.01",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "10000",
+          "amount": "10000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "10000",
+          "amount": "10000",
           "mimeType": "application/json"
         }
       ],
@@ -307,26 +307,26 @@
       "description": "x402 sticker pack — signed order confirmation + fulfillment record, in-response",
       "price": "$0.10",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "100000",
+          "amount": "100000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "100000",
+          "amount": "100000",
           "mimeType": "application/json"
         }
       ],
@@ -410,26 +410,26 @@
       "description": "\"Pay per call\" tee — signed order confirmation + fulfillment record, in-response",
       "price": "$0.25",
       "asset": "USDC",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "networks": [
-        "base-sepolia",
-        "solana"
+        "eip155:84532",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
       ],
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
-          "maxAmountRequired": "250000",
+          "amount": "250000",
           "mimeType": "application/json"
         },
         {
           "scheme": "exact",
-          "network": "solana",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
-          "maxAmountRequired": "250000",
+          "amount": "250000",
           "mimeType": "application/json"
         }
       ],

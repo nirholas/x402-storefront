@@ -1,12 +1,13 @@
 # Exposing x402-storefront as an MCP tool for Claude
 
 Any MCP server can wrap this store so Claude (or another MCP client) can buy
-items with a funded wallet. The pattern: one tool per operation, `x402-fetch`
-for payment, artifact returned as the tool result.
+items with a funded wallet. The pattern: one tool per operation, `@x402/fetch`
+(x402 v2) for payment, artifact returned as the tool result.
 
 The store is dual-rail — every 402 quotes USDC on **Base** and on **Solana**.
-`x402-fetch` settles the EVM rail, which is what this server uses; swap in a
-Solana x402 client if your agent's wallet holds USDC there instead. Nothing else
+The example below registers the EVM scheme, so it pays on Base; register
+`ExactSvmScheme` from `@x402/svm/exact/client` for `"solana:*"` on the same
+`x402Client` if your agent's wallet holds USDC there instead. Nothing else
 about the tools changes: same routes, same prices, same artifacts.
 
 ## Minimal MCP server (TypeScript)
@@ -15,12 +16,16 @@ about the tools changes: same routes, same prices, same artifacts.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { wrapFetchWithPayment } from "x402-fetch";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
 const BASE_URL = process.env.STOREFRONT_URL ?? "http://localhost:4021";
-const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
-const payFetch = wrapFetchWithPayment(fetch, account);
+const client = new x402Client().register(
+  "eip155:*",
+  new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`)),
+);
+const payFetch = wrapFetchWithPayment(fetch, client);
 
 const server = new McpServer({ name: "x402-storefront", version: "0.1.0" });
 
@@ -82,15 +87,26 @@ server.tool("payment_rails", "Which chains this store accepts USDC on (free)", {
 
 ```json
 [
-  { "rail": "evm",    "network": "base-sepolia", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402" },
-  { "rail": "solana", "network": "solana",       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW" }
+  { "rail": "evm",    "network": "eip155:84532", "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402" },
+  { "rail": "solana", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW" }
 ]
 ```
 
 ## Spending safety
 
-Cap per-call spend by passing a `maxValue` (atomic USDC units) as the third
-argument to `wrapFetchWithPayment(fetch, account, 250_000n)` — that example
-refuses anything above $0.25. For budgets, per-merchant caps, and approval
+Cap per-call spend with a hook that runs before every payment is signed; it
+reads the requirement's `amount` (atomic USDC units), since v2 receipts carry
+no amount. This one refuses anything above $0.25:
+
+```ts
+client.onBeforePaymentCreation(async ({ selectedRequirements }) => {
+  if (BigInt(selectedRequirements.amount) > 250_000n) {
+    return { abort: true, reason: "price above the $0.25 per-call cap" };
+  }
+});
+```
+
+(`@x402/fetch` also refuses any single payment above $1 by default; see
+`client.setSpendControls`.) For budgets, per-merchant caps, and approval
 thresholds, see the x402-agent-wallet pattern in the
 [x402 Suite](https://github.com/nirholas/x402-suite).

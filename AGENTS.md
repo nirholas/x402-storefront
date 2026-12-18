@@ -50,7 +50,7 @@ There is no test suite and no lint script: run `npm run typecheck` before you co
 ## Conventions
 
 - When a route or catalog field changes, update `public/openapi.json`, run `npm run schemas`, and keep `skill.md`, `public/.well-known/x402` and `docs/api.md` consistent.
-- Payment settles before the `/buy/:sku` handler runs, so any new validation after payment must still return something the buyer can act on.
+- The paywall verifies the payment, runs the `/buy/:sku` handler, and settles only if it answered below 400 (`src/x402.ts`, shared verbatim across the suite: do not edit it per repo). Anything the handler persists for a paid request must be tied to the outcome with `onPaymentOutcome()` (the order ledger records the settled transaction, or drops the order if settlement fails).
 
 - TypeScript runs in strict mode; do not loosen `tsconfig.json` to make an error go away.
 - `.env` files are gitignored; never commit credentials, and read configuration from environment variables.

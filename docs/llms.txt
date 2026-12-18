@@ -2,7 +2,7 @@
 
 > x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.
 
-It is a template with a demo catalog (three digital items and two physical items), not a hosted shop. Physical orders are recorded and acknowledged, not fulfilled. The default Base network is base-sepolia (testnet) and the default Solana network is mainnet. Apache-2.0.
+It is a template with a demo catalog (three digital items and two physical items), not a hosted shop. Physical orders are recorded and acknowledged, not fulfilled. It speaks x402 v2; both rails default to testnets (Base Sepolia and Solana Devnet), and a payment is settled only when the purchase succeeds. Apache-2.0.
 
 ## Docs
 

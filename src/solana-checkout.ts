@@ -3,8 +3,8 @@
  *
  * Phantom signs serialized transactions but does not build instructions, so the
  * human/Solana path needs a small server helper that (a) assembles the unsigned
- * SPL-USDC transfer and (b) base64-wraps the user-signed transaction into the
- * `X-PAYMENT` envelope. It never sees a private key and cannot move funds.
+ * SPL-USDC transfer and (b) base64-wraps the user-signed transaction into an
+ * x402 v2 payment payload (the modal sends it back to the paywall). It never sees a private key and cannot move funds.
  *
  * Agents paying programmatically build their own payload and skip this entirely.
  * If `@three-ws/x402-payment-modal` isn't installed the route degrades to 503

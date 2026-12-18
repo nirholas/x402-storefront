@@ -3,9 +3,9 @@
  * verify the signature, and download the asset.
  *
  * This store is dual-rail — every 402 quotes USDC on **Base** and on **Solana**,
- * and the client picks. `x402-fetch` covers the EVM rail out of the box, which
- * is what this example uses; see the commented Solana section at the bottom for
- * the other rail, and examples/curl.md for the raw wire format of both.
+ * and the client picks. This example registers the official EVM scheme with
+ * `@x402/fetch` (x402 v2), so it pays on Base; see the commented Solana section
+ * at the bottom for the other rail, and examples/curl.md for the raw wire format.
  *
  * Usage:
  *   export PRIVATE_KEY=0x…                  # testnet wallet with Base Sepolia USDC
@@ -14,7 +14,9 @@
  *
  * Get testnet USDC on Base Sepolia from the Circle faucet: https://faucet.circle.com
  */
-import { wrapFetchWithPayment, decodeXPaymentResponse } from "x402-fetch";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
 import { privateKeyToAccount } from "viem/accounts";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4021";
@@ -24,8 +26,11 @@ if (!pk) {
   process.exit(1);
 }
 
-const account = privateKeyToAccount(pk as `0x${string}`);
-const payFetch = wrapFetchWithPayment(fetch, account);
+const client = new x402Client().register(
+  "eip155:*",
+  new ExactEvmScheme(privateKeyToAccount(pk as `0x${string}`)),
+);
+const payFetch = wrapFetchWithPayment(fetch, client);
 
 // 1. Free: browse the catalog
 const catalog = await (await fetch(`${BASE_URL}/catalog`)).json();
@@ -36,10 +41,13 @@ for (const item of catalog.items) {
 
 // 2. Look at the unpaid 402 first — both rails are quoted here.
 const sku = "art-payment-required";
-const quote = await (await fetch(`${BASE_URL}/buy/${sku}`)).json();
-console.log("\n402 quote — accepted rails:");
-for (const a of quote.accepts ?? []) {
-  console.log(`  ${String(a.network).padEnd(14)} ${a.maxAmountRequired.padStart(8)} atomic USDC → ${a.payTo}`);
+const unpaid = await fetch(`${BASE_URL}/buy/${sku}`);
+const required = unpaid.headers.get("PAYMENT-REQUIRED");
+if (unpaid.status === 402 && required) {
+  console.log("\n402 quote — accepted rails:");
+  for (const a of decodePaymentRequiredHeader(required).accepts) {
+    console.log(`  ${a.network.padEnd(42)} ${a.amount.padStart(8)} atomic USDC → ${a.payTo}`);
+  }
 }
 
 // 3. Paid: buy the cheapest digital item over the EVM rail.
@@ -53,12 +61,12 @@ const artifact = await res.json();
 console.log("\nSigned purchase artifact:");
 console.log(JSON.stringify(artifact, null, 2));
 
-// 4. The settlement receipt lives in the X-PAYMENT-RESPONSE header.
-//    `rail` names the chain that settled it ("evm" or "solana").
-const receiptHeader = res.headers.get("x-payment-response");
+// 4. The settlement receipt lives in the PAYMENT-RESPONSE header.
+//    `network` names the chain that settled it (CAIP-2).
+const receiptHeader = res.headers.get("PAYMENT-RESPONSE");
 if (receiptHeader) {
-  console.log("\nX-PAYMENT-RESPONSE (settlement receipt):");
-  console.log(JSON.stringify(decodeXPaymentResponse(receiptHeader), null, 2));
+  console.log("\nPAYMENT-RESPONSE (settlement receipt):");
+  console.log(JSON.stringify(decodePaymentResponseHeader(receiptHeader), null, 2));
 }
 
 // 5. Free: redeem the signed time-limited download URL
@@ -76,29 +84,28 @@ console.log(`\nSignature valid: ${verdict.valid}`);
 
 // ————— Paying on the Solana rail instead —————
 //
-// The same route, price, and artifact — only the signature differs. Pick the
-// Solana entry out of `accepts`, sign an SPL USDC transfer for it, and send the
-// envelope in X-PAYMENT:
+// Same routes, same prices, same artifacts — only the signer differs. Register
+// the official SVM scheme next to (or instead of) the EVM one; the client picks
+// whichever rail it has a signer for. The Solana entry in `accepts` looks like
+// this on an unmodified server (Solana Devnet next to Base Sepolia):
 //
-//   const unpaid = await fetch(`${BASE_URL}/buy/${sku}`);
-//   const { accepts } = await unpaid.json();
-//   const sol = accepts.find((a) => String(a.network).startsWith("solana"));
-//   //   sol.asset             → the USDC SPL mint
-//   //   sol.payTo             → the merchant's Solana address
-//   //   sol.maxAmountRequired → atomic USDC (6 decimals)
-//   //   sol.extra?.feePayer   → sponsor paying the SOL network fee, if offered
+//   {
+//     "scheme": "exact",
+//     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+//     "amount": "10000",                                          // $0.01
+//     "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",   // USDC mint
+//     "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
+//     "extra": { "feePayer": "<the facilitator's fee payer>" }
+//   }
 //
-//   // Build + sign the SPL transfer with your Solana wallet or
-//   // @solana/kit, then base64-wrap it:
-//   const header = Buffer.from(JSON.stringify({
-//     x402Version: 1,
-//     scheme: "exact",
-//     network: sol.network,
-//     payload: { transaction: signedTxBase64 },
-//   })).toString("base64");
+// The facilitator's fee payer covers the SOL network fee, so the buyer needs
+// USDC only.
 //
-//   const res = await fetch(`${BASE_URL}/buy/${sku}`, { headers: { "X-PAYMENT": header } });
-//   const artifact = await res.json();   // identical shape to the EVM path
+//   import { ExactSvmScheme } from "@x402/svm/exact/client";
+//   import { createKeyPairSignerFromBytes } from "@solana/kit";
+//   import { base58 } from "@scure/base";
 //
-// In a browser, the drop-in modal on the demo page at `/` does all of this with
-// Phantom automatically — it reads both rails straight out of the 402.
+//   const signer = await createKeyPairSignerFromBytes(base58.decode(process.env.SOLANA_PRIVATE_KEY!));
+//   const client = new x402Client().register("solana:*", new ExactSvmScheme(signer));
+//   const payFetch = wrapFetchWithPayment(fetch, client);
+//   const res = await payFetch(`${BASE_URL}/buy/${sku}`);   // identical shape to the EVM path

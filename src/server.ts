@@ -7,6 +7,7 @@
  */
 import "dotenv/config";
 import express from "express";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ROOT,
@@ -15,10 +16,19 @@ import {
   redeemDownload,
   NotFoundError,
   AuthError,
+  markOrderPaid,
+  cancelUnpaidOrder,
 } from "./service.js";
 import { verify } from "./sign.js";
-import { buildRails, describeRails, paywall, type RoutePrices } from "./payments.js";
+import {
+  buildRails,
+  describeRails,
+  onPaymentOutcome,
+  paywall,
+  type RoutePrices,
+} from "./payments.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
+import { liveManifest, rails as liveRails } from "./x402.js";
 import { solanaCheckoutHandler } from "./solana-checkout.js";
 
 const rails = buildRails();
@@ -41,7 +51,8 @@ const floorPrice = catalog.items
  * contain. That is deliberate: the x402scan discovery spec requires a probe to
  * reach a 402 challenge before any existence check runs, so an unknown SKU is
  * quoted at the store's floor price instead of being rejected with a 404. The
- * 404 still happens, after payment, in the route handler.
+ * 404 still happens in the route handler, after the payment is verified; the
+ * paywall settles only answers below 400, so the 404 is not charged.
  *
  * A recognised SKU republishes the generated schema with `sku` pinned to that
  * item, so an agent reading the challenge sees exactly which product this URL
@@ -86,7 +97,7 @@ app.use(express.json());
 /**
  * Solana checkout helper. Phantom signs transactions but cannot build them, so
  * the browser modal POSTs here to assemble the SPL transfer and wrap the signed
- * transaction into an X-PAYMENT envelope. Agents paying programmatically never
+ * transaction into an x402 v2 payment payload. Agents paying programmatically never
  * touch this route.
  */
 app.all("/api/x402-checkout", solanaCheckoutHandler());
@@ -97,7 +108,7 @@ app.use(paywall(routePrices, rails));
 // ————— Free routes —————
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "x402-storefront", rails: rails.map((r) => r.network) });
+  res.json({ ok: true, service: "x402-storefront", rails: liveRails().map((r) => r.network) });
 });
 
 app.get("/catalog", (_req, res) => {
@@ -105,9 +116,10 @@ app.get("/catalog", (_req, res) => {
     store: catalog.store,
     payment: {
       protocol: "x402",
+      x402Version: 2,
       asset: "USDC",
       note: "Pay in USDC on Base or Solana — your client picks the rail.",
-      rails: rails.map((r) => ({ rail: r.id, network: r.network, payTo: r.payTo })),
+      rails: liveRails().map((r) => ({ rail: r.rail, network: r.network, payTo: r.payTo })),
     },
     items: catalog.items.map((i) => ({
       sku: i.sku,
@@ -161,6 +173,12 @@ app.get("/buy/:sku", (req, res) => {
       address: str(req.query.address),
       country: str(req.query.country),
     });
+    // The paywall settles after this answer; tie the order record to the outcome.
+    const { orderId } = artifact.payload;
+    onPaymentOutcome(res, {
+      settled: (payment) => markOrderPaid(orderId, payment),
+      notSettled: () => cancelUnpaidOrder(orderId),
+    });
     res.json(artifact);
   } catch (err) {
     handleError(err, res);
@@ -169,9 +187,12 @@ app.get("/buy/:sku", (req, res) => {
 
 // ————— Static: human demo + .well-known —————
 
-app.get("/.well-known/x402", (_req, res) => {
-  res.type("application/json");
-  res.sendFile(join(ROOT, "public", ".well-known", "x402"));
+// Discovery manifest with the live rails (networks, payTo, facilitator).
+const manifest = JSON.parse(
+  readFileSync(join(ROOT, "public", ".well-known", "x402"), "utf8"),
+) as Record<string, unknown>;
+app.get("/.well-known/x402", async (_req, res) => {
+  res.type("application/json").send(JSON.stringify(await liveManifest(manifest), null, 2));
 });
 app.use(express.static(join(ROOT, "public")));
 

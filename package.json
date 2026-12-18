@@ -1,6 +1,6 @@
 {
   "name": "x402-storefront",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Self-hosted store that sells digital and physical goods over x402: agents pay per item in USDC on Base or Solana and get a signed download link or order confirmation",
   "type": "module",
   "license": "Apache-2.0",
@@ -35,17 +35,20 @@
   },
   "dependencies": {
     "@three-ws/x402-payment-modal": "^1.2.1",
+    "@x402/core": "^2.34.0",
+    "@x402/evm": "^2.34.0",
+    "@x402/extensions": "^2.34.0",
+    "@x402/svm": "^2.34.0",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "x402": "^1.2.0"
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@x402/fetch": "^2.34.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "viem": "^2.58.10",
-    "x402-fetch": "^1.2.0"
+    "viem": "^2.58.10"
   },
   "engines": {
     "node": "^22.20.0 || >=24.5.0"

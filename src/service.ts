@@ -60,6 +60,8 @@ interface OrderRecord {
   price: string;
   createdAt: string;
   shipTo?: { name?: string; address?: string; country?: string };
+  /** Filled in once the x402 payment for the order has settled on-chain. */
+  payment?: { network: string; transaction: string; payer: string | null; settledAt: string };
 }
 
 function readOrders(): OrderRecord[] {
@@ -71,11 +73,38 @@ function readOrders(): OrderRecord[] {
   }
 }
 
-function appendOrder(order: OrderRecord): void {
+function writeOrders(all: OrderRecord[]): void {
   mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(ORDERS_FILE, JSON.stringify(all, null, 2));
+}
+
+function appendOrder(order: OrderRecord): void {
   const all = readOrders();
   all.push(order);
-  writeFileSync(ORDERS_FILE, JSON.stringify(all, null, 2));
+  writeOrders(all);
+}
+
+/**
+ * The paywall settles the payment after `purchase()` has answered, so the order
+ * ledger learns the outcome afterwards: a settled payment is recorded on the
+ * order (fulfil only orders that carry one), a failed settlement removes the
+ * order, since the buyer never received the artifact.
+ */
+export function markOrderPaid(
+  orderId: string,
+  payment: { network: string; transaction: string; payer: string | null },
+): void {
+  const all = readOrders();
+  const order = all.find((o) => o.orderId === orderId);
+  if (!order) return;
+  order.payment = { ...payment, settledAt: new Date().toISOString() };
+  writeOrders(all);
+}
+
+export function cancelUnpaidOrder(orderId: string): void {
+  const all = readOrders();
+  const rest = all.filter((o) => o.orderId !== orderId || o.payment);
+  if (rest.length !== all.length) writeOrders(rest);
 }
 
 const DOWNLOAD_TTL_SECONDS = Number(process.env.DOWNLOAD_TTL_SECONDS ?? 3600);
